@@ -17,6 +17,8 @@ pub struct Config {
     pub capture_shortcut: String,
     pub pin_shortcut: String,
     pub pin_close_action: PinCloseAction,
+    pub ocr_auto_remove_line_breaks: bool,
+    pub ocr_preserve_paragraphs: bool,
     pub font_family: String,
     pub save_directory: PathBuf,
 }
@@ -27,6 +29,8 @@ impl Default for Config {
             capture_shortcut: "F1".into(),
             pin_shortcut: "F3".into(),
             pin_close_action: PinCloseAction::default(),
+            ocr_auto_remove_line_breaks: false,
+            ocr_preserve_paragraphs: true,
             font_family: "sans-serif".into(),
             save_directory: BaseDirs::new().unwrap().home_dir().join("Pictures"),
         }
@@ -213,7 +217,17 @@ mod tests {
         let old: Config =
             toml::from_str("ocr_languages = 'chi_sim+eng'\npin_shortcut = 'F4'").unwrap();
         assert_eq!(old.pin_shortcut, "F4");
+        assert!(!old.ocr_auto_remove_line_breaks);
+        assert!(old.ocr_preserve_paragraphs);
         assert!(!toml::to_string(&old).unwrap().contains("ocr_languages"));
+        let changed = Config {
+            ocr_auto_remove_line_breaks: true,
+            ocr_preserve_paragraphs: false,
+            ..old
+        };
+        let loaded: Config = toml::from_str(&toml::to_string(&changed).unwrap()).unwrap();
+        assert!(loaded.ocr_auto_remove_line_breaks);
+        assert!(!loaded.ocr_preserve_paragraphs);
     }
     #[test]
     fn pin_close_action_defaults_for_old_configs_and_roundtrips() {

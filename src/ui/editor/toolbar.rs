@@ -411,6 +411,13 @@ impl Editor {
                             },
                         )),
                     )
+                    .when(panel == Panel::Ocr && !self.busy, |row| {
+                        row.child(button("remove-ocr-line-breaks", "去除换行").on_click(
+                            cx.listener(|this, _, window, cx| {
+                                this.remove_ocr_line_breaks(window, cx)
+                            }),
+                        ))
+                    })
                     .child(button("cancel-panel", "关闭").on_click(cx.listener(
                         |this, _, window, cx| {
                             if !this.busy {

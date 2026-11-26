@@ -4,7 +4,10 @@ use crate::{
     service::Command,
 };
 use gpui::{prelude::*, *};
-use gpui_component::input::{Input, InputState};
+use gpui_component::{
+    checkbox::Checkbox,
+    input::{Input, InputState},
+};
 
 pub struct Settings {
     capture: Entity<InputState>,
@@ -16,6 +19,8 @@ pub struct Settings {
     saving: bool,
     message: String,
     ocr_status: String,
+    ocr_auto_remove_line_breaks: bool,
+    ocr_preserve_paragraphs: bool,
 }
 impl Settings {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -39,6 +44,8 @@ impl Settings {
             saving: false,
             message: String::new(),
             ocr_status,
+            ocr_auto_remove_line_breaks: c.ocr_auto_remove_line_breaks,
+            ocr_preserve_paragraphs: c.ocr_preserve_paragraphs,
         }
     }
     fn save(&mut self, cx: &mut Context<Self>) {
@@ -49,6 +56,8 @@ impl Settings {
             capture_shortcut: self.capture.read(cx).value().trim().to_string(),
             pin_shortcut: self.pin.read(cx).value().trim().to_string(),
             pin_close_action: self.pin_close_action,
+            ocr_auto_remove_line_breaks: self.ocr_auto_remove_line_breaks,
+            ocr_preserve_paragraphs: self.ocr_preserve_paragraphs,
             font_family: self.font.read(cx).value().to_string(),
             save_directory: self.save_dir.read(cx).value().as_ref().into(),
         };
@@ -268,7 +277,21 @@ impl Render for Settings {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child("离线 OCR · CPU"),
                     )
-                    .child(div().text_size(px(12.)).child(self.ocr_status.clone())),
+                    .child(div().text_size(px(12.)).child(self.ocr_status.clone()))
+                    .child(Checkbox::new("ocr-auto-remove-line-breaks")
+                        .label("识别后自动去除换行")
+                        .checked(self.ocr_auto_remove_line_breaks)
+                        .on_click(cx.listener(|this, checked, _, cx| {
+                            this.ocr_auto_remove_line_breaks = *checked;
+                            cx.notify();
+                        })))
+                    .child(Checkbox::new("ocr-preserve-paragraphs")
+                        .label("去除换行时保留段落（以空行分隔）")
+                        .checked(self.ocr_preserve_paragraphs)
+                        .on_click(cx.listener(|this, checked, _, cx| {
+                            this.ocr_preserve_paragraphs = *checked;
+                            cx.notify();
+                        }))),
             )
             .child(field("标注字体", &self.font))
             .child(field("保存目录", &self.save_dir))

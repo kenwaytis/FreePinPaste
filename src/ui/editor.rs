@@ -1,4 +1,5 @@
 mod cursor;
+mod ocr_text;
 mod toolbar;
 
 use super::{CaptureMode, State};
@@ -377,6 +378,18 @@ impl Editor {
         })
         .detach();
     }
+    fn remove_ocr_line_breaks(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let current = self.text.read(cx).value();
+        let merged = ocr_text::remove_line_breaks(
+            &current,
+            cx.global::<State>().config.ocr_preserve_paragraphs,
+        );
+        if merged != current.as_ref() {
+            self.text
+                .update(cx, |input, cx| input.set_value(merged, window, cx));
+            cx.notify();
+        }
+    }
     fn ocr(&mut self, image: Arc<RgbaImage>, window: &mut Window, cx: &mut Context<Self>) {
         self.busy = true;
         self.panel = Some(Panel::Ocr);
@@ -395,7 +408,12 @@ impl Editor {
                         } else {
                             "识别完成 · 可编辑后复制".into()
                         };
-                        text
+                        let config = &cx.global::<State>().config;
+                        if config.ocr_auto_remove_line_breaks {
+                            ocr_text::remove_line_breaks(&text, config.ocr_preserve_paragraphs)
+                        } else {
+                            text
+                        }
                     }
                     Err(e) => {
                         this.message = format!("OCR 失败：{e:#}");
