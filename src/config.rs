@@ -19,6 +19,7 @@ pub struct Config {
     pub pin_close_action: PinCloseAction,
     pub ocr_auto_remove_line_breaks: bool,
     pub ocr_preserve_paragraphs: bool,
+    pub translation: crate::translation::TranslationConfig,
     pub font_family: String,
     pub save_directory: PathBuf,
 }
@@ -31,6 +32,7 @@ impl Default for Config {
             pin_close_action: PinCloseAction::default(),
             ocr_auto_remove_line_breaks: false,
             ocr_preserve_paragraphs: true,
+            translation: Default::default(),
             font_family: "sans-serif".into(),
             save_directory: BaseDirs::new().unwrap().home_dir().join("Pictures"),
         }

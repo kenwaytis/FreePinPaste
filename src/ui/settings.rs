@@ -1,3 +1,4 @@
+mod translation;
 use super::{State, button};
 use crate::{
     config::{self, PinCloseAction},
@@ -10,6 +11,7 @@ use gpui_component::{
 };
 
 pub struct Settings {
+    translation: Entity<translation::Form>,
     capture: Entity<InputState>,
     pin: Entity<InputState>,
     pin_close_action: PinCloseAction,
@@ -35,6 +37,7 @@ impl Settings {
             .map(|_| crate::ocr::DESCRIPTION.to_owned())
             .unwrap_or_else(|e| e.to_string());
         Self {
+            translation: cx.new(|cx| translation::Form::new(c.translation, window, cx)),
             capture,
             pin,
             pin_close_action: c.pin_close_action,
@@ -48,11 +51,12 @@ impl Settings {
             ocr_preserve_paragraphs: c.ocr_preserve_paragraphs,
         }
     }
-    fn save(&mut self, cx: &mut Context<Self>) {
+    fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.saving {
             return;
         }
         let config = config::Config {
+            translation: self.translation.read(cx).config(cx),
             capture_shortcut: self.capture.read(cx).value().trim().to_string(),
             pin_shortcut: self.pin.read(cx).value().trim().to_string(),
             pin_close_action: self.pin_close_action,
@@ -66,6 +70,49 @@ impl Settings {
             cx.notify();
             return;
         }
+        let key = self.translation.read(cx).key(cx);
+        if config.translation.target_language.is_empty() {
+            self.message = "保存失败：请填写目标语言".into();
+            cx.notify();
+            return;
+        }
+        if !key.is_empty() || !config.translation.model.is_empty() {
+            let id = match config.translation.credential_id() {
+                Ok(id) => id,
+                Err(e) => {
+                    self.message = format!("保存失败：{e:#}");
+                    cx.notify();
+                    return;
+                }
+            };
+            if !key.is_empty() {
+                let write = cx.write_credentials(&id, "api-key", key.as_bytes());
+                self.saving = true;
+                cx.spawn_in(window, async move |this, cx| {
+                    let result = write.await;
+                    let _ = this.update_in(cx, |this, window, cx| {
+                        this.saving = false;
+                        match result {
+                            Ok(()) => {
+                                if this.translation.read(cx).key(cx) == key {
+                                    this.translation
+                                        .update(cx, |form, cx| form.clear_key(window, cx));
+                                }
+                                this.save_config(config, cx);
+                            }
+                            Err(e) => this.message = format!("未保存：系统凭据库写入失败：{e:#}"),
+                        }
+                        cx.notify();
+                    });
+                })
+                .detach();
+                cx.notify();
+                return;
+            }
+        }
+        self.save_config(config, cx);
+    }
+    fn save_config(&mut self, config: config::Config, cx: &mut Context<Self>) {
         #[cfg(target_os = "linux")]
         {
             self.message = match self.persist(&config, cx) {
@@ -293,6 +340,7 @@ impl Render for Settings {
                             cx.notify();
                         }))),
             )
+            .child(self.translation.clone())
             .child(field("标注字体", &self.font))
             .child(field("保存目录", &self.save_dir))
             .child(
@@ -315,7 +363,7 @@ impl Render for Settings {
                     .gap_2()
                     .child(
                         button("save-settings", if self.saving { "正在保存…" } else { "保存设置" })
-                            .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
+                            .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
                     )
                     .child(button("background", "隐藏到后台").on_click(|_, w, _| w.remove_window()))
                     .child(button("exit", "退出程序").on_click(|_, _, cx| cx.quit())),

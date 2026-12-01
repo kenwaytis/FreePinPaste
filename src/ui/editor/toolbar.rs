@@ -351,14 +351,19 @@ impl Editor {
                 h: 0.,
             });
         let left = r.x.clamp(8., (f32::from(viewport.width) - 540.).max(8.));
-        let top = r.y.clamp(55., (f32::from(viewport.height) - 360.).max(55.));
+        let height = f32::from(viewport.height);
+        let desired = if panel == Panel::Ocr { 570. } else { 360. };
+        let top = r.y.clamp(55., (height - desired).max(55.));
         div()
+            .id("editor-panel")
+            .max_h(px((height - top - 8.).max(64.)))
+            .overflow_y_scroll()
             .occlude()
             .cursor(CursorStyle::Arrow)
             .absolute()
             .left(px(left))
             .top(px(top))
-            .w(px(520.))
+            .w(px(520f32.min((f32::from(viewport.width) - 16.).max(1.))))
             .p_4()
             .flex()
             .flex_col()
@@ -380,7 +385,11 @@ impl Editor {
                         "离线 OCR · CPU"
                     }),
             )
-            .child(Input::new(&self.text).h(px(200.)).disabled(self.busy))
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .child(Input::new(&self.text).h(px(200.)).disabled(self.busy)),
+            )
             .child(
                 div()
                     .flex()
@@ -417,6 +426,23 @@ impl Editor {
                                 this.remove_ocr_line_breaks(window, cx)
                             }),
                         ))
+                        .children(
+                            [
+                                ("translate-ocr", "翻译", false),
+                                ("lookup-ocr", "词典", true),
+                            ]
+                            .into_iter()
+                            .map(|(id, label, dictionary)| {
+                                button(id, label)
+                                    .when(
+                                        matches!(self.model_result, ResultView::Loading(_)),
+                                        |b| b.opacity(0.5),
+                                    )
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.model_action(dictionary, window, cx)
+                                    }))
+                            }),
+                        )
                     })
                     .child(button("cancel-panel", "关闭").on_click(cx.listener(
                         |this, _, window, cx| {
@@ -427,6 +453,10 @@ impl Editor {
                             }
                         },
                     ))),
+            )
+            .when(
+                panel == Panel::Ocr && !matches!(self.model_result, ResultView::Empty),
+                |d| d.child(self.model_result_view(cx)),
             )
     }
 }

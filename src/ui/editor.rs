@@ -1,6 +1,8 @@
 mod cursor;
 mod ocr_text;
 mod toolbar;
+mod translation;
+use translation::ResultView;
 
 use super::{CaptureMode, State};
 use crate::{
@@ -55,6 +57,8 @@ pub struct Editor {
     panel: Option<Panel>,
     text: Entity<InputState>,
     text_anchor: P,
+    model_result: ResultView,
+    model_generation: u64,
     message: String,
     busy: bool,
 }
@@ -70,6 +74,15 @@ impl Editor {
         let focus = cx.focus_handle();
         focus.focus(window);
         let text = cx.new(|cx| InputState::new(window, cx).multi_line(true));
+        cx.subscribe(&text, |this, _, evt, cx| {
+            if matches!(evt, gpui_component::input::InputEvent::Change)
+                && !matches!(this.model_result, ResultView::Empty)
+            {
+                this.reset_result();
+                cx.notify();
+            }
+        })
+        .detach();
         let style = Style {
             font_family: cx.global::<State>().config.font_family.clone(),
             ..Default::default()
@@ -94,6 +107,8 @@ impl Editor {
             panel: None,
             text,
             text_anchor: P::default(),
+            model_generation: 0,
+            model_result: ResultView::Empty,
             message: match capture_mode {
                 CaptureMode::Edit => "拖动框选 · Esc 退出 · 选区内双击复制 · 空格切换选区移动",
                 CaptureMode::Copy => "拖动框选 · 松开鼠标自动复制 · Esc / 右键取消",
@@ -392,6 +407,7 @@ impl Editor {
     }
     fn ocr(&mut self, image: Arc<RgbaImage>, window: &mut Window, cx: &mut Context<Self>) {
         self.busy = true;
+        self.reset_result();
         self.panel = Some(Panel::Ocr);
         self.message = "正在本地 CPU 上识别…".into();
         self.text

@@ -7,6 +7,7 @@ pub mod ocr;
 pub mod platform;
 pub mod raster;
 pub mod service;
+pub mod translation;
 #[cfg(target_os = "linux")]
 #[path = "tray_linux.rs"]
 pub mod tray;

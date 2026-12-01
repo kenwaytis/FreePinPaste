@@ -1,5 +1,6 @@
 mod editor;
 mod icons;
+mod model_request;
 mod pin;
 mod settings;
 
